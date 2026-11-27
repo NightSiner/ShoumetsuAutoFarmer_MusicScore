@@ -1,0 +1,313 @@
+# 《消灭都市》三开自动刷本配置（示例）
+# 使用前请修改 adb 路径、招募号，并按自己的模拟器/分辨率核对坐标与模板。
+# 坐标均为游戏画面坐标（实测 960x480 横屏），单位像素。
+
+[adb]
+executable = "C:/Program Files/Netease/MuMuPlayer-12.0/shell/adb.exe"
+manager    = "C:/Program Files/Netease/MuMuPlayer-12.0/nx_main/MuMuManager.exe"
+
+[game]
+package = "net.wrightflyer.shoumetsu.production81"
+
+[room]
+code = "000000"           # TODO 改成你自己的固定招募号（5 位数字）
+start_mode = "fixed_delay"
+start_delay_s = 18
+
+[[instances]]
+name = "host"
+serial = "127.0.0.1:16384"
+vm_index = 0
+role = "host"
+
+[[instances]]
+name = "m1"
+serial = "127.0.0.1:16416"
+vm_index = 1
+role = "member"
+
+[[instances]]
+name = "m2"
+serial = "127.0.0.1:16448"
+vm_index = 2
+role = "member"
+
+# ---------------- 界面识别模板 ----------------
+# rect = [x, y, w, h]
+
+[[probes]]
+name = "coop_lobby"
+template = "coop/title.png"
+rect = [383, 6, 160, 42]
+threshold = 0.80
+margin = 6
+
+[[probes]]
+name = "coop_create"
+template = "coop/create.png"
+rect = [84, 400, 150, 46]
+threshold = 0.80
+margin = 6
+
+[[probes]]
+name = "coop_join"
+template = "coop/join.png"
+rect = [80, 344, 160, 38]
+threshold = 0.80
+margin = 6
+
+[[probes]]
+name = "task_menu"
+template = "room/task_menu.png"
+rect = [420, 10, 270, 36]
+threshold = 0.80
+margin = 8
+
+[[probes]]
+name = "event_list"
+template = "room/event_list.png"
+rect = [420, 10, 150, 38]
+threshold = 0.80
+margin = 8
+
+[[probes]]
+name = "quest_list"
+template = "room/quest_list.png"
+rect = [420, 12, 280, 34]
+threshold = 0.80
+margin = 8
+
+[[probes]]
+name = "recruit_public"
+template = "room/recruit_public.png"
+rect = [505, 108, 140, 44]
+threshold = 0.80
+margin = 8
+
+[[probes]]
+name = "recruit_dialog"
+template = "room/recruit_dialog.png"
+rect = [405, 50, 160, 28]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "ready_badge2"
+template = "room/ready_badge.png"
+rect = [498, 286, 132, 34]
+threshold = 0.75
+margin = 8
+
+[[probes]]
+name = "ready_badge3"
+template = "room/ready_badge.png"
+rect = [498, 411, 132, 34]
+threshold = 0.75
+margin = 10
+
+[[probes]]
+name = "join_error"
+template = "room/join_error.png"
+rect = [380, 212, 200, 30]
+threshold = 0.80
+margin = 8
+
+[[probes]]
+name = "disconnect"
+template = "room/disconnect.png"
+rect = [405, 185, 155, 30]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "busy_dialog"
+template = "room/busy_dialog.png"
+rect = [410, 168, 140, 32]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "comm_fail"
+template = "room/comm_fail.png"
+rect = [428, 110, 115, 32]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "result_stats"
+template = "result/stats.png"
+rect = [425, 78, 125, 34]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "result_reward"
+template = "result/reward.png"
+rect = [405, 76, 155, 34]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "room"
+template = "room/room_title.png"
+rect = [55, 10, 90, 36]
+threshold = 0.80
+margin = 6
+
+[[probes]]
+name = "join_dialog"
+template = "room/join_dialog.png"
+rect = [400, 50, 165, 28]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "battle"
+template = "battle/hud.png"
+rect = [58, 432, 48, 36]
+threshold = 0.75
+margin = 8
+
+[[probes]]
+name = "death_dialog"
+template = "battle/death.png"
+rect = [372, 130, 205, 58]
+threshold = 0.70
+margin = 10
+
+[[probes]]
+name = "abandon_dialog"
+template = "battle/abandon.png"
+rect = [405, 346, 160, 32]
+threshold = 0.75
+margin = 10
+
+[[probes]]
+name = "line_select"
+template = "room/line_select.png"
+rect = [45, 50, 260, 40]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "launcher_panel"
+template = "room/launcher_panel.png"
+rect = [70, 105, 400, 45]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "title_start2"
+template = "room/title_start2.png"
+rect = [385, 330, 200, 42]
+threshold = 0.75
+margin = 12
+
+[[probes]]
+name = "line_back"
+template = "room/line_back.png"
+rect = [50, 295, 860, 65]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "title_start"
+template = "room/title_start.png"
+rect = [380, 335, 200, 42]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "updating"
+template = "room/updating.png"
+rect = [298, 100, 190, 45]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "announcement"
+template = "room/announcement.png"
+rect = [55, 130, 185, 50]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "home_coop"
+template = "room/home_coop2.png"
+rect = [512, 298, 78, 42]
+threshold = 0.55
+margin = 14
+
+[[probes]]
+name = "result_close"
+template = "result/close.png"
+rect = [355, 378, 250, 48]
+threshold = 0.80
+margin = 6
+
+# ---------------- 点击坐标 ----------------
+
+[coords]
+coop_create  = [160, 427]   # 招募队友（房主建房）
+coop_join    = [163, 371]   # 输入招募号（队员加入）
+task_special = [620, 116]   # 选择任务 -> 特别任务
+event_banner = [660, 230]   # 特殊副本 -> Invitation to The Concert
+quest_6      = [660, 165]   # 关卡列表 -> 【☆6】The Concert
+recruit      = [480, 400]   # 招募设置 -> 招募
+recruit_switch = [700, 130] # 招募设置 -> 右箭头（好友房间 -> 私密房间）
+room_start   = [770, 383]   # 房间 -> 开始副本
+room_ready   = [770, 383]   # 房间 -> 准备完成
+join_ok      = [578, 424]   # 输入招募号 -> 加入
+join_cancel  = [360, 424]   # 输入招募号 -> 取消
+error_ok     = [478, 401]   # 「房间不存在或已满员」确认框 -> OK
+dialog_ok    = [480, 401]   # 通用确认弹窗（连接已断开等）-> OK
+retry_yes    = [605, 403]   # 「通信失败 是否重试？」-> 是
+keypad_clear = [385, 351]   # 键盘 -> 清空
+result_close = [480, 401]   # 帮助过的玩家 -> 关闭
+skip_center  = [480, 240]   # 结算界面点击任意处
+death_exit   = [357, 281]   # 死亡后「使用福泽继续？」-> 否（退出）
+abandon_yes  = [603, 403]   # 「真的要放弃吗？」-> 是
+home_coop    = [550, 292]   # 主界面 -> 协力（多人）
+line_auto    = [265, 390]   # 选线路 -> 自动选线（初始布局）
+line_auto2   = [265, 240]   # 选线路 -> 自动选线（已选过线路的布局）
+line_enter   = [480, 455]   # 选线路 -> 进入游戏（初始布局底部）
+line_back    = [480, 327]   # 选线路 -> 返回游戏（已选线路布局）
+launcher_restart = [270, 127]  # 兔兔服务器面板 -> 重新启动并进入游戏
+announce_close   = [915, 30]   # 游戏说明公告 -> 关闭
+title_tap        = [480, 360]  # 标题页 Tap to Start
+
+[coords.keypad]
+"0" = [480, 351]
+"1" = [385, 202]
+"2" = [480, 202]
+"3" = [575, 202]
+"4" = [385, 251]
+"5" = [480, 251]
+"6" = [575, 251]
+"7" = [385, 301]
+"8" = [480, 301]
+"9" = [575, 301]
+
+[battle]
+skill_y = 420
+slot_x = [245, 345, 445, 535, 625]   # 1~5 号位
+
+[timeouts]
+heartbeat_s = 15
+state_stall_s = 60
+join_wait_s = 45
+battle_load_s = 90
+battle_max_s = 300
+result_wait_s = 90
+room_create_s = 60
+
+[recovery]
+max_restarts_per_hour = 6
+max_consecutive_failures = 3
+
+[run]
+artifact_dir = "runs"
+
+[debug]
+battle_capture = false     # 战斗时每 2 秒存一张截图（调试用，长期挂机会占磁盘）
+battle_capture_interval_s = 2.0

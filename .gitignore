@@ -1,0 +1,23 @@
+# 运行产物（日志、截图、汇总，含账号信息，不要提交）
+runs/
+dist/
+*.log
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# DSH 状态目录
+.dsh/
+
+# 工具下载缓存
+tools/ffmpeg.zip
