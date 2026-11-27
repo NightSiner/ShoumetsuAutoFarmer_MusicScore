@@ -27,6 +27,10 @@ MuMu 模拟器三开跑《消灭都市》联机活动关卡的 UI 自动化脚�
 # 1. 安装依赖
 pip install -r requirements.txt
 
+# 1.5 如果模拟器分辨率不是 960x480，一键统一（桌面窗口大小不影响识别）
+python tools\set_instance_resolution.py --check
+python tools\set_instance_resolution.py --restart
+
 # 2. 修改 config.toml：adb 路径、招募号、实例端口（见 docs/使用手册.md）
 
 # 3. 先做识别自检（不开局、不点击）
