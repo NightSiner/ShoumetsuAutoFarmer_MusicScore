@@ -33,6 +33,10 @@ python tools\set_instance_resolution.py --restart
 
 # 2. 修改 config.toml：adb 路径、招募号、实例端口（见 docs/使用手册.md）
 
+# 3. 双击或命令行运行（已内置 PYTHONPATH，不依赖环境变量）
+start_farm.bat          :: 无限连刷，退出后 10 秒自动重启
+start_farm.bat 20       :: 只刷 20 局
+
 # 3. 先做识别自检（不开局、不点击）
 .\run.bat detect
 
