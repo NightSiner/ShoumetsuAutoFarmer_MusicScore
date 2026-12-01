@@ -19,7 +19,7 @@ from .vision import Matcher
 
 # 底栏 READY/WAIT 文字所在高度
 BAR_Y0, BAR_Y1 = 392, 422
-ENEMY_PORTRAIT_ROI = (526, 12, 44, 52)   # 敌人头像（固定位置）
+ENEMY_PORTRAIT_ROI = (530, 5, 70, 68)    # 敌人头像（完整圆框，固定位置）
 ENEMY_NAME_ROI = (585, 24, 215, 26)      # 敌人名字（头像的兜底判据）
 PORTRAIT_THRESHOLD = 0.80
 NAME_THRESHOLD = 0.75
