@@ -77,6 +77,119 @@ def cmd_watch(cfg, args) -> int:
     return 0
 
 
+def cmd_windowmap(cfg, args) -> int:
+    import ctypes
+    import json
+    import subprocess
+    from ctypes import wintypes
+
+    class RECT(ctypes.Structure):
+        _fields_ = [
+            ("left", ctypes.c_long),
+            ("top", ctypes.c_long),
+            ("right", ctypes.c_long),
+            ("bottom", ctypes.c_long),
+        ]
+
+    user32 = ctypes.windll.user32
+    rows = []
+    for inst in cfg.instances:
+        try:
+            raw = subprocess.run(
+                [cfg.manager, "info", "-v", str(inst.vm_index)],
+                capture_output=True,
+            ).stdout.decode("utf-8", errors="replace")
+            info = json.loads(raw)
+        except Exception:
+            print(f"[{inst.name}] 读取实例信息失败（检查 manager 路径与实例是否运行）")
+            continue
+        rect = None
+        try:
+            hwnd = int(info.get("main_wnd", "0"), 16)
+            rect = RECT()
+            user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect))
+        except Exception:
+            rect = None
+        pos = (
+            f"位置=({rect.left},{rect.top}) 大小={rect.right - rect.left}x{rect.bottom - rect.top}"
+            if rect
+            else "位置未知"
+        )
+        print(f"[{inst.name}] vm_index={inst.vm_index} port={info.get('adb_port')} serial={inst.serial} {pos}")
+        rows.append((inst, info, rect))
+    if rows:
+        print("\n按窗口位置排序（左上 -> 右下）：")
+        ordered = sorted(rows, key=lambda r: ((r[2].top if r[2] else 0), (r[2].left if r[2] else 0)))
+        for rank, (inst, info, _rect) in enumerate(ordered, 1):
+            print(f"  {rank}. {inst.name}  vm_index={inst.vm_index}  port={info.get('adb_port')}")
+    return 0
+
+
+RES_KEYS = (
+    "resolution_mode",
+    "resolution_width.custom",
+    "resolution_height.custom",
+    "resolution_dpi.custom",
+)
+
+
+def _read_mumu_settings(manager: str, vm_index: int) -> dict:
+    import json
+    import subprocess
+
+    raw = subprocess.run(
+        [manager, "setting", "-v", str(vm_index), "--all_writable"],
+        capture_output=True,
+    ).stdout.decode("utf-8", errors="replace")
+    try:
+        return json.loads(raw)
+    except Exception:
+        return {}
+
+
+def cmd_resolution(cfg, args) -> int:
+    import subprocess
+    import time
+
+    changed = []
+    print(f"目标分辨率：{args.width}x{args.height} / {args.dpi}dpi")
+    for inst in cfg.instances:
+        settings = _read_mumu_settings(cfg.manager, inst.vm_index)
+        if not settings:
+            print(f"[{inst.name}] 读取设置失败（检查 manager 路径/实例状态）")
+            continue
+        w = settings.get("resolution_width.custom", "?")
+        h = settings.get("resolution_height.custom", "?")
+        dpi = settings.get("resolution_dpi.custom", "?")
+        print(f"[{inst.name}] vm_index={inst.vm_index} 当前 {w}x{h} / {dpi}dpi")
+        if args.check:
+            continue
+        try:
+            same = int(float(w)) == args.width and int(float(h)) == args.height
+        except Exception:
+            same = False
+        if same:
+            print(f"[{inst.name}] 已是目标分辨率，跳过")
+            continue
+        cmd = [cfg.manager, "setting", "-v", str(inst.vm_index), "-k", RES_KEYS[0], "-val", "custom"]
+        cmd += ["-k", RES_KEYS[1], "-val", str(args.width)]
+        cmd += ["-k", RES_KEYS[2], "-val", str(args.height)]
+        cmd += ["-k", RES_KEYS[3], "-val", str(args.dpi)]
+        proc = subprocess.run(cmd, capture_output=True)
+        out = (proc.stdout + proc.stderr).decode("utf-8", errors="replace").strip()
+        print(f"[{inst.name}] 写入: {out[:100] or 'ok'}")
+        changed.append(inst)
+    if args.restart and changed:
+        for inst in changed:
+            print(f"[{inst.name}] 重启实例使其生效...")
+            subprocess.run([cfg.manager, "control", "-v", str(inst.vm_index), "restart"], capture_output=True)
+            time.sleep(5)
+        print("已提交重启，建议等 30~60 秒后执行 detect 验证")
+    elif changed:
+        print("设置已写入，需要重启实例才会生效（加 --restart 或手动重启模拟器）")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="shoumetsu", description="消灭都市三开自动刷本")
     ap.add_argument("--config", default="config.toml")
@@ -84,9 +197,17 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("snap", help="抓取三个实例当前画面")
     sub.add_parser("detect", help="抓图并输出模板匹配得分")
+    sub.add_parser("windowmap", help="列出三个实例的端口与窗口位置")
 
     p_watch = sub.add_parser("watch", help="持续观察识别结果")
     p_watch.add_argument("--interval", default=2.0)
+
+    p_res = sub.add_parser("resolution", help="把实例分辨率统一为 960x480")
+    p_res.add_argument("--check", action="store_true", help="只查看当前分辨率")
+    p_res.add_argument("--restart", action="store_true", help="改完自动重启实例")
+    p_res.add_argument("--width", type=int, default=960)
+    p_res.add_argument("--height", type=int, default=480)
+    p_res.add_argument("--dpi", type=int, default=220)
 
     args = ap.parse_args(argv)
     cfg = load(args.config)
@@ -97,6 +218,10 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_detect(cfg, args)
     if args.command == "watch":
         return cmd_watch(cfg, args)
+    if args.command == "windowmap":
+        return cmd_windowmap(cfg, args)
+    if args.command == "resolution":
+        return cmd_resolution(cfg, args)
     ap.error("未知命令")
     return 2
 

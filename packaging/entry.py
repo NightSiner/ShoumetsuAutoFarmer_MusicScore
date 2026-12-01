@@ -20,7 +20,7 @@ def main() -> int:
     argv = sys.argv[1:]
     config = str(base / "config.toml")
 
-    if any(a in ("snap", "detect", "watch") for a in argv):
+    if any(a in ("snap", "detect", "watch", "windowmap", "resolution") for a in argv):
         from shoumetsu.cli import main as cli_main
 
         if not any(a == "--config" or a.startswith("--config=") for a in argv):
