@@ -1,5 +1,5 @@
 # 《消灭都市》三开自动刷本配置（示例）
-# 使用前请修改 adb 路径、招募号，并按自己的模拟器/分辨率核对坐标与模板。
+# 使用前请修改招募号；adb 路径不存在时会自动探测 MuMu 安装目录。
 # 坐标均为游戏画面坐标（实测 960x480 横屏），单位像素。
 
 [adb]
@@ -123,6 +123,20 @@ margin = 10
 name = "busy_dialog"
 template = "room/busy_dialog.png"
 rect = [410, 168, 140, 32]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "fuel_dialog"
+template = "room/fuel.png"
+rect = [400, 45, 160, 42]
+threshold = 0.80
+margin = 10
+
+[[probes]]
+name = "refilled_dialog"
+template = "room/refilled.png"
+rect = [440, 168, 135, 32]
 threshold = 0.80
 margin = 10
 
@@ -262,6 +276,7 @@ join_cancel  = [360, 424]   # 输入招募号 -> 取消
 error_ok     = [478, 401]   # 「房间不存在或已满员」确认框 -> OK
 dialog_ok    = [480, 401]   # 通用确认弹窗（连接已断开等）-> OK
 retry_yes    = [605, 403]   # 「通信失败 是否重试？」-> 是
+fuel_yes     = [615, 338]   # 「补满燃料（使用1张福泽）」-> 是
 keypad_clear = [385, 351]   # 键盘 -> 清空
 result_close = [480, 401]   # 帮助过的玩家 -> 关闭
 skip_center  = [480, 240]   # 结算界面点击任意处
@@ -292,6 +307,9 @@ title_tap        = [480, 360]  # 标题页 Tap to Start
 skill_y = 420
 slot_x = [245, 345, 445, 535, 625]   # 1~5 号位
 
+[fuel]
+auto_refill = true          # 燃料不足时自动用 1 张福泽补满
+
 [timeouts]
 heartbeat_s = 15
 state_stall_s = 60
@@ -299,7 +317,7 @@ join_wait_s = 45
 battle_load_s = 90
 battle_max_s = 300
 result_wait_s = 90
-room_create_s = 60
+room_create_s = 180
 
 [recovery]
 max_restarts_per_hour = 6
