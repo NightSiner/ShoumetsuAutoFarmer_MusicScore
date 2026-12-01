@@ -37,6 +37,11 @@ class Device:
                 timeout=timeout or self.timeout,
                 creationflags=CREATE_NO_WINDOW,
             )
+        except FileNotFoundError as exc:
+            raise AdbError(
+                f"{self.name}: 找不到 adb 可执行文件 {self.adb_path}，"
+                "请修改 config.toml 的 [adb] executable（指向 MuMu 安装目录下 shell/adb.exe）"
+            ) from exc
         except subprocess.TimeoutExpired as exc:
             raise AdbError(f"{self.name}: adb 超时 {args}") from exc
         if not binary and proc.returncode != 0:
