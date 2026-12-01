@@ -19,6 +19,10 @@ from .vision import Matcher
 
 # 底栏 READY/WAIT 文字所在高度
 BAR_Y0, BAR_Y1 = 392, 422
+ENEMY_PORTRAIT_ROI = (526, 12, 44, 52)   # 敌人头像（固定位置）
+ENEMY_NAME_ROI = (585, 24, 215, 26)      # 敌人名字（头像的兜底判据）
+PORTRAIT_THRESHOLD = 0.80
+NAME_THRESHOLD = 0.75
 DEATH_THRESHOLD = 0.70
 
 
@@ -47,6 +51,13 @@ class Battle:
         self.abandon_tpl = imread(cfg.templates_dir / "battle" / "abandon.png", cv2.IMREAD_GRAYSCALE)
         self.disconnect_tpl = imread(cfg.templates_dir / "room" / "disconnect.png", cv2.IMREAD_GRAYSCALE)
         self.busy_tpl = imread(cfg.templates_dir / "room" / "busy_dialog.png", cv2.IMREAD_GRAYSCALE)
+        self.enemy_portrait = {
+            i: imread(cfg.templates_dir / "battle" / f"enemy{i}.png", cv2.IMREAD_GRAYSCALE) for i in (1, 2, 3)
+        }
+        self.enemy_name = {
+            i: imread(cfg.templates_dir / "battle" / f"enemy{i}_name.png", cv2.IMREAD_GRAYSCALE)
+            for i in (1, 2, 3)
+        }
         if self.ready_tpl is None or self.death_tpl is None or self.abandon_tpl is None:
             raise RuntimeError("缺少 READY / death / abandon 模板")
         self.record = BattleLog()
@@ -94,6 +105,26 @@ class Battle:
         self.record.add(slot)
         self.log(f"[{self.name}] 点击 {slot} 号位技能")
         time.sleep(gap)
+
+    def current_enemy(self, screen: np.ndarray) -> int:
+        """用固定头像/名字识别当前是第几个敌人：1=玛丽娜 2=铃奈 3=明人(boss)，0=未识别。"""
+        best, best_score = 0, 0.0
+        for idx in (1, 2, 3):
+            for tpl, rect, thr in (
+                (self.enemy_portrait.get(idx), ENEMY_PORTRAIT_ROI, PORTRAIT_THRESHOLD),
+                (self.enemy_name.get(idx), ENEMY_NAME_ROI, NAME_THRESHOLD),
+            ):
+                if tpl is None:
+                    continue
+                rx, ry, rw, rh = rect
+                roi = screen[ry : ry + rh, rx : rx + rw]
+                if roi.size == 0 or roi.shape[0] < tpl.shape[0] or roi.shape[1] < tpl.shape[1]:
+                    continue
+                gray = cv2.cvtColor(roi, cv2.COLOR_BGR2GRAY)
+                score = float(cv2.matchTemplate(gray, tpl, cv2.TM_CCOEFF_NORMED).max())
+                if score >= thr and score > best_score:
+                    best, best_score = idx, score
+        return best
 
     def enemy_bar_present(self, screen: np.ndarray) -> bool:
         """敌方血条是否还在（粉色像素足够多）。血条清零=这一波敌人死亡。"""
@@ -227,11 +258,7 @@ class Battle:
 
         last_tap: dict[int, float] = {}
         last_batch_ts = 0.0
-        gap_count = 0
-        gap_start: float | None = None
-        gap_counted = False
-        bar_seen = False
-        member_gap_base = -1
+        last_enemy = 0
         fallback_logged = False
         gone_since: float | None = None
         last_report = 0.0
@@ -270,38 +297,26 @@ class Battle:
                     last_tap[slot] = time.time()
                     break
 
-            # 敌方血条：连续 1.5 秒为空才算一次“敌人被击败”，过滤技能特效造成的假消失
-            bar_now = self.enemy_bar_present(img)
-            if bar_now:
-                bar_seen = True
-                gap_start = None
-                gap_counted = False
-            elif bar_seen:
-                if gap_start is None:
-                    gap_start = now
-                elif not gap_counted and now - gap_start >= 1.5:
-                    gap_count += 1
-                    gap_counted = True
-                    self.log(f"[{self.name}] 敌方血条消失（第 {gap_count} 次），当前敌人已击败")
+            # 敌人身份：用固定头像/名字判断当前是第几个敌人（不依赖血条消失）
+            # 开场/技能动画时头像会被遮住，这里保留最后一次确认到的敌人
+            detected = self.current_enemy(img)
+            if detected and detected != last_enemy:
+                last_enemy = detected
+                self.log(f"[{self.name}] 当前敌人: {detected} 号")
+            enemy_now = last_enemy
 
-            # 房主放完 3/4/5 后，记录当时的血条次数，队员要等“再一次”消失
-            if role == "member" and host_done is not None and host_done.is_set() and member_gap_base < 0:
-                member_gap_base = gap_count
-                if gap_count >= 2:
-                    self.log(f"[{self.name}] 房主已放完，二号已过，直接跟进 3/4/5")
-                else:
-                    self.log(f"[{self.name}] 房主已放完，等二号血条消失（当前 {gap_count} 次）")
-
-            # 3/4/5：等对应波次之后再放
+            # 3/4/5 门控：
+            #   房主：进入二号（头像变为铃奈）后放
+            #   队员：房主放完 + 进入三号 boss（头像变为明人）后放
             if role == "host":
-                gate_open = gap_count >= 1
+                gate_open = enemy_now >= 2
                 fallback = 95.0
             else:
-                gate_open = member_gap_base >= 0 and gap_count >= 2
+                gate_open = host_done is not None and host_done.is_set() and enemy_now >= 3
                 fallback = 160.0
             if not gate_open and now - self.start_ts > fallback:
                 if not fallback_logged:
-                    self.log(f"[{self.name}] 血条信号缺失，按时间兜底放行 3/4/5")
+                    self.log(f"[{self.name}] 敌人识别缺失，按时间兜底放行 3/4/5")
                     fallback_logged = True
                 gate_open = True
             if gate_open and all(s in ready for s in (3, 4, 5)) and now - last_batch_ts > 20:
