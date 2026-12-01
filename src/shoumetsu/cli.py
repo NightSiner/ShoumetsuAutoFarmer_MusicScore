@@ -227,6 +227,33 @@ def cmd_resolution(cfg, args) -> int:
     return 0
 
 
+def cmd_mark(cfg, args) -> int:
+    """把三个实例当前画面 + 最近日志尾部存到 runs/marks/<时间>/，便于排查。"""
+    from datetime import datetime
+    from pathlib import Path
+
+    from .imgio import imwrite
+
+    root = Path(cfg.artifact_dir) / "marks" / datetime.now().strftime("%Y%m%d_%H%M%S")
+    root.mkdir(parents=True, exist_ok=True)
+    for dev in _devices(cfg):
+        try:
+            img = dev.screenshot()
+            imwrite(root / f"{dev.name}.png", img)
+            print(f"[{dev.name}] 截图已保存")
+        except Exception as exc:
+            print(f"[{dev.name}] 截图失败: {exc}")
+    sessions = sorted(Path(cfg.artifact_dir).glob("*_session"), key=lambda p: p.stat().st_mtime)
+    if sessions:
+        log = sessions[-1] / "app.log"
+        if log.exists():
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-400:]
+            (root / "app_tail.log").write_text("\n".join(tail), encoding="utf-8")
+            print("已附带最近 400 行日志")
+    print(f"现场已保存到：{root}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(prog="shoumetsu", description="消灭都市三开自动刷本")
     ap.add_argument("--config", default="config.toml")
@@ -234,6 +261,7 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("snap", help="抓取三个实例当前画面")
     sub.add_parser("detect", help="抓图并输出模板匹配得分")
+    sub.add_parser("mark", help="记录现场：三个实例截图 + 最近 400 行日志")
     p_map = sub.add_parser("windowmap", help="列出三个实例的端口与窗口位置")
     p_map.add_argument("--restore", action="store_true", help="还原被最小化的实例窗口")
     p_map.add_argument("--arrange", action="store_true", help="自动平铺排列三个窗口")
@@ -262,6 +290,8 @@ def main(argv: list[str] | None = None) -> int:
         return cmd_windowmap(cfg, args)
     if args.command == "resolution":
         return cmd_resolution(cfg, args)
+    if args.command == "mark":
+        return cmd_mark(cfg, args)
     ap.error("未知命令")
     return 2
 

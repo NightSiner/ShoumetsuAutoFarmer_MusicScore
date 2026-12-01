@@ -311,18 +311,30 @@ class Battle:
                     fired_any = False
                     for slot in (5, 3, 4):
                         fired = False
-                        slot_deadline = time.time() + 12
-                        while time.time() < slot_deadline:
+                        wall_deadline = time.time() + 30
+                        visible_wait = 0.0
+                        last_t = time.time()
+                        warned = False
+                        while time.time() < wall_deadline:
                             try:
                                 img2 = self.dev.screenshot()
                             except Exception:
                                 time.sleep(0.3)
                                 continue
+                            now2 = time.time()
+                            dt = now2 - last_t
+                            last_t = now2
                             if not self.hud_visible(img2):
+                                # 技能动画/剧情会遮住底栏，这段时间不计入等待预算
                                 time.sleep(0.25)
                                 continue
                             if slot not in self.ready_slots(img2):
-                                # 可能在动画里暂时读不到，继续等它重新 READY
+                                visible_wait += dt
+                                if not warned and visible_wait > 2:
+                                    self.log(f"[{self.name}] {slot} 号位暂未 READY，继续等")
+                                    warned = True
+                                if visible_wait > 8:
+                                    break
                                 time.sleep(0.25)
                                 continue
                             self.tap_slot(slot, gap=0.5)
@@ -339,7 +351,7 @@ class Battle:
                                 break
                             self.log(f"[{self.name}] {slot} 号位点了仍 READY，重试")
                         if not fired:
-                            self.log(f"[{self.name}] {slot} 号位 12 秒内没等到 READY，跳过")
+                            self.log(f"[{self.name}] {slot} 号位跳过（可见状态下 8 秒内没等到 READY）")
                     if fired_any:
                         last_batch_ts = time.time()
                         self.record.events.append("slot543")
