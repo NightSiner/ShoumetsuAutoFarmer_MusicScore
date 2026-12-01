@@ -104,24 +104,61 @@ def cmd_windowmap(cfg, args) -> int:
             print(f"[{inst.name}] 读取实例信息失败（检查 manager 路径与实例是否运行）")
             continue
         rect = None
+        hwnd = 0
         try:
             hwnd = int(info.get("main_wnd", "0"), 16)
             rect = RECT()
             user32.GetWindowRect(wintypes.HWND(hwnd), ctypes.byref(rect))
         except Exception:
             rect = None
-        pos = (
-            f"位置=({rect.left},{rect.top}) 大小={rect.right - rect.left}x{rect.bottom - rect.top}"
-            if rect
-            else "位置未知"
-        )
+        minimized = bool(rect and rect.left <= -30000)
+        if rect and minimized:
+            pos = "位置=最小化（-32000,-32000 是假坐标）"
+        elif rect:
+            pos = f"位置=({rect.left},{rect.top}) 大小={rect.right - rect.left}x{rect.bottom - rect.top}"
+        else:
+            pos = "位置未知"
         print(f"[{inst.name}] vm_index={inst.vm_index} port={info.get('adb_port')} serial={inst.serial} {pos}")
-        rows.append((inst, info, rect))
+        rows.append((inst, info, rect, hwnd))
     if rows:
         print("\n按窗口位置排序（左上 -> 右下）：")
         ordered = sorted(rows, key=lambda r: ((r[2].top if r[2] else 0), (r[2].left if r[2] else 0)))
-        for rank, (inst, info, _rect) in enumerate(ordered, 1):
+        for rank, (inst, info, _rect, _hwnd) in enumerate(ordered, 1):
             print(f"  {rank}. {inst.name}  vm_index={inst.vm_index}  port={info.get('adb_port')}")
+
+    if not (args.restore or args.arrange):
+        return 0
+
+    SW_RESTORE = 9
+    SWP_NOZORDER = 0x0004
+    screen_w = user32.GetSystemMetrics(0)
+    screen_h = user32.GetSystemMetrics(1)
+    for inst, _info, _rect, hwnd in rows:
+        if not hwnd:
+            continue
+        user32.ShowWindow(wintypes.HWND(hwnd), SW_RESTORE)
+    if args.arrange and rows:
+        cols = max(1, min(args.cols, len(rows)))
+        rows_n = (len(rows) + cols - 1) // cols
+        gap = 8
+        w = max(320, (screen_w - gap * (cols + 1)) // cols)
+        h = max(240, (screen_h - gap * (rows_n + 1)) // rows_n)
+        # 三个实例默认摆成：左上 / 左下 / 右下（与常见三开布局一致）
+        layout = [(0, 0), (1, 0), (1, 1)] if (len(rows) == 3 and cols == 2) else None
+        for idx, (inst, _info, _rect, hwnd) in enumerate(rows):
+            if not hwnd:
+                continue
+            if layout:
+                col, row = layout[idx]
+            else:
+                col = idx // rows_n
+                row = idx % rows_n
+            x = gap + col * (w + gap)
+            y = gap + row * (h + gap)
+            user32.SetWindowPos(wintypes.HWND(hwnd), 0, x, y, w, h, SWP_NOZORDER)
+            print(f"[{inst.name}] 已排列到 ({x},{y}) 大小 {w}x{h}")
+    elif args.restore:
+        print("已请求还原所有实例窗口")
     return 0
 
 
@@ -197,7 +234,10 @@ def main(argv: list[str] | None = None) -> int:
 
     sub.add_parser("snap", help="抓取三个实例当前画面")
     sub.add_parser("detect", help="抓图并输出模板匹配得分")
-    sub.add_parser("windowmap", help="列出三个实例的端口与窗口位置")
+    p_map = sub.add_parser("windowmap", help="列出三个实例的端口与窗口位置")
+    p_map.add_argument("--restore", action="store_true", help="还原被最小化的实例窗口")
+    p_map.add_argument("--arrange", action="store_true", help="自动平铺排列三个窗口")
+    p_map.add_argument("--cols", type=int, default=2, help="平铺列数（默认 2）")
 
     p_watch = sub.add_parser("watch", help="持续观察识别结果")
     p_watch.add_argument("--interval", default=2.0)
