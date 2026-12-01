@@ -141,10 +141,59 @@ def _detect_mumu() -> Path | None:
     return None
 
 
+def _fix_backslashes(text: str) -> str:
+    """把 TOML 双引号字符串里未转义的单个反斜杠补成 \\\\（Windows 路径常见写法）。"""
+    out: list[str] = []
+    in_str = False
+    i = 0
+    while i < len(text):
+        c = text[i]
+        if c == '"':
+            in_str = not in_str
+            out.append(c)
+            i += 1
+            continue
+        if in_str and c == "\\":
+            nxt = text[i + 1] if i + 1 < len(text) else ""
+            if nxt in ("\\", '"'):
+                out.append(c)
+                out.append(nxt)
+                i += 2
+                continue
+            out.append("\\\\")
+            i += 1
+            continue
+        out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def _parse_toml(p: Path) -> dict:
+    text = p.read_text(encoding="utf-8-sig")
+    try:
+        return tomllib.loads(text)
+    except tomllib.TOMLDecodeError as exc:
+        fixed = _fix_backslashes(text)
+        if fixed != text:
+            try:
+                data = tomllib.loads(fixed)
+                print(f"[config] config.toml 里有未转义的反斜杠，已自动修正后继续（{exc}）")
+                return data
+            except tomllib.TOMLDecodeError:
+                pass
+        print("=" * 56)
+        print(f"config.toml 解析失败：{exc}")
+        print("常见原因：Windows 路径里的反斜杠没有转义。改成以下任一种即可：")
+        print(r'  executable = "D:/MuMu/MuMuPlayer-12.0/shell/adb.exe"   # 正斜杠')
+        print(r"  executable = 'D:\MuMu\MuMuPlayer-12.0\shell\adb.exe'   # 单引号")
+        print(r'  executable = "D:\\MuMu\\MuMuPlayer-12.0\\shell\\adb.exe" # 双反斜杠')
+        print("=" * 56)
+        raise SystemExit(2)
+
+
 def load(path: str | Path) -> Config:
     p = Path(path).resolve()
-    with p.open("rb") as fh:
-        raw = tomllib.load(fh)
+    raw = _parse_toml(p)
 
     adb = raw.get("adb", {})
     exe = Path(str(adb.get("executable", "")))
