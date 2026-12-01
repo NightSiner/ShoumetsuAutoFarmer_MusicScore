@@ -287,14 +287,17 @@ class Battle:
             # 房主放完 3/4/5 后，记录当时的血条次数，队员要等“再一次”消失
             if role == "member" and host_done is not None and host_done.is_set() and member_gap_base < 0:
                 member_gap_base = gap_count
-                self.log(f"[{self.name}] 房主已放完，等下一次血条消失（当前 {gap_count} 次）")
+                if gap_count >= 2:
+                    self.log(f"[{self.name}] 房主已放完，二号已过，直接跟进 3/4/5")
+                else:
+                    self.log(f"[{self.name}] 房主已放完，等二号血条消失（当前 {gap_count} 次）")
 
             # 3/4/5：等对应波次之后再放
             if role == "host":
                 gate_open = gap_count >= 1
                 fallback = 95.0
             else:
-                gate_open = member_gap_base >= 0 and gap_count > member_gap_base
+                gate_open = member_gap_base >= 0 and gap_count >= 2
                 fallback = 160.0
             if not gate_open and now - self.start_ts > fallback:
                 if not fallback_logged:
