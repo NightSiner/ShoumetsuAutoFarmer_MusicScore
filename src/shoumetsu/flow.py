@@ -245,6 +245,48 @@ class Flow:
             return True
         return self.cfg.package in out
 
+    def ensure_density(self) -> bool:
+        """DPI 不是基准值时改回基准并重启游戏（UI 像素比例以 220dpi 为基准）。
+
+        改完用 force-stop + 重新启动游戏，让游戏按新的 density 重新布局。
+        """
+        if not getattr(self.cfg, "fix_density", True):
+            return True
+        base = int(getattr(self.cfg, "dpi", 220))
+        try:
+            out = str(self.dev._run(["shell", "wm", "density"]))
+        except Exception as exc:
+            self.log(f"读取 DPI 失败: {exc}")
+            return False
+        vals: list[int] = []
+        for line in out.splitlines():
+            if ":" not in line:
+                continue
+            part = line.split(":", 1)[1].strip().split()
+            if part and part[0].isdigit():
+                vals.append(int(part[0]))
+        if not vals:
+            return True
+        cur = vals[-1]  # 有 Override 时以 Override 为准
+        if cur == base:
+            return True
+        self.log(f"DPI 为 {cur}（基准 {base}），自动改回并重启游戏")
+        try:
+            self.dev._run(["shell", "wm", "density", str(base)])
+        except Exception as exc:
+            self.log(f"设置 DPI 失败: {exc}")
+            return False
+        time.sleep(1.5)
+        try:
+            self.dev._run(["shell", "am", "force-stop", self.cfg.package])
+            time.sleep(1.0)
+            self.dev.launch_app(self.cfg.package)
+        except Exception as exc:
+            self.log(f"改 DPI 后重启游戏失败: {exc}")
+            return False
+        time.sleep(5.0)
+        return True
+
     def ensure_game(self, timeout: float = 240) -> bool:
         """仅当游戏不在前台时调用：启动并处理选线路/加速器/更新/公告，直到主界面或大厅。"""
         self.log("游戏不在前台，启动并进入")

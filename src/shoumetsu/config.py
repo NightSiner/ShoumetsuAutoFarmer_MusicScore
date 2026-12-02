@@ -47,6 +47,8 @@ class Config:
     battle_capture: bool = False
     battle_capture_interval_s: float = 2.0
     auto_refuel: bool = True
+    dpi: int = 220
+    fix_density: bool = True
 
     @property
     def root(self) -> Path:
@@ -248,6 +250,7 @@ def load(path: str | Path) -> Config:
 
     debug = raw.get("debug", {})
     fuel = raw.get("fuel", {})
+    screen = raw.get("screen", {})
     return Config(
         path=p,
         adb_executable=adb.get("executable", "adb"),
@@ -268,4 +271,6 @@ def load(path: str | Path) -> Config:
         battle_capture=bool(debug.get("battle_capture", False)),
         battle_capture_interval_s=float(debug.get("battle_capture_interval_s", 2.0)),
         auto_refuel=bool(fuel.get("auto_refill", True)),
+        dpi=int(screen.get("dpi", 220)),
+        fix_density=bool(screen.get("fix_density", True)),
     )

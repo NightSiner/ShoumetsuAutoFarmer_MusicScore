@@ -50,6 +50,9 @@ class Agent:
                 self.log(f"{tag} adb 离线")
                 return False
 
+            # DPI 与基准不一致时改回（UI 比例变化会让所有模板/坐标整体偏移）
+            self.flow.ensure_density()
+
             # 每局开始前都先把三号拉回联机大厅（大厅闲置会自动退回主界面）
             if not self.flow.goto_lobby():
                 ctx.record(self.inst.name, False, "回不到联机大厅")

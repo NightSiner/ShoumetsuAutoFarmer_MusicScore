@@ -310,6 +310,10 @@ slot_x = [245, 345, 445, 535, 625]   # 1~5 号位
 [fuel]
 auto_refill = true          # 燃料不足时自动用 1 张福泽补满
 
+[screen]
+dpi = 220                   # 模板与坐标的基准 DPI
+fix_density = true          # 检测到 DPI 不是 220 时自动改回并重启游戏
+
 [timeouts]
 heartbeat_s = 15
 state_stall_s = 60
