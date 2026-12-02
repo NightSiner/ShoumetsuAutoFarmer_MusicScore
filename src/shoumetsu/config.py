@@ -49,6 +49,8 @@ class Config:
     auto_refuel: bool = True
     dpi: int = 220
     fix_density: bool = True
+    tap_repeat: int = 3
+    tap_repeat_gap_s: float = 0.08
 
     @property
     def root(self) -> Path:
@@ -263,6 +265,8 @@ def load(path: str | Path) -> Config:
         keypad=keypad,
         slot_x=[int(v) for v in battle.get("slot_x", [245, 345, 445, 535, 625])],
         skill_y=int(battle.get("skill_y", 420)),
+        tap_repeat=int(battle.get("tap_repeat", 3)),
+        tap_repeat_gap_s=float(battle.get("tap_repeat_gap_s", 0.08)),
         timeouts={k: float(v) for k, v in raw.get("timeouts", {}).items()},
         recovery={k: float(v) for k, v in raw.get("recovery", {}).items()},
         artifact_dir=artifact,

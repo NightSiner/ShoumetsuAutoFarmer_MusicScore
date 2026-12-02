@@ -101,9 +101,15 @@ class Battle:
 
     def tap_slot(self, slot: int, gap: float = 0.7) -> None:
         x = self.cfg.slot_x[slot - 1]
-        self.dev.tap(x, self.cfg.skill_y)
+        repeat = max(1, int(getattr(self.cfg, "tap_repeat", 3)))
+        gap_s = float(getattr(self.cfg, "tap_repeat_gap_s", 0.08))
+        for _ in range(repeat):
+            self.dev.tap(x, self.cfg.skill_y)
+            if gap_s > 0:
+                time.sleep(gap_s)
         self.record.add(slot)
-        self.log(f"[{self.name}] 点击 {slot} 号位技能")
+        suffix = f" ×{repeat}" if repeat > 1 else ""
+        self.log(f"[{self.name}] 点击 {slot} 号位技能{suffix}")
         time.sleep(gap)
 
     def _fire_slot(self, slot: int) -> bool:

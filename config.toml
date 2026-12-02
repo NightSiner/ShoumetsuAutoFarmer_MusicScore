@@ -306,6 +306,8 @@ title_tap        = [480, 360]  # 标题页 Tap to Start
 [battle]
 skill_y = 420
 slot_x = [245, 345, 445, 535, 625]   # 1~5 号位
+tap_repeat = 3                      # 每个技能连续点几次（防点击被动画吞掉）
+tap_repeat_gap_s = 0.08             # 连续点击间隔
 
 [fuel]
 auto_refill = true          # 燃料不足时自动用 1 张福泽补满
