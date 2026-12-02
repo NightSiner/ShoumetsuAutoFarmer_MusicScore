@@ -106,6 +106,19 @@ class Battle:
         self.log(f"[{self.name}] 点击 {slot} 号位技能")
         time.sleep(gap)
 
+    def _fire_slot(self, slot: int) -> bool:
+        """点一个号位并验证是否真的释放（READY 消失/进入动画）。没吃到返回 False，下一轮重点。"""
+        self.tap_slot(slot, gap=0.6)
+        time.sleep(0.6)
+        try:
+            img = self.dev.screenshot()
+        except Exception:
+            return True
+        if self.hud_visible(img) and slot in self.ready_slots(img):
+            self.log(f"[{self.name}] {slot} 号位点击后仍 READY，稍后重点")
+            return False
+        return True
+
     def current_enemy(self, screen: np.ndarray) -> int:
         """用固定头像/名字识别当前是第几个敌人：1=玛丽娜 2=铃奈 3=明人(boss)，0=未识别。"""
         best, best_score = 0, 0.0
@@ -257,8 +270,10 @@ class Battle:
         deadline = self.start_ts + float(tn.get("battle_max_s", 150))
 
         last_tap: dict[int, float] = {}
-        last_batch_ts = 0.0
         last_enemy = 0
+        phase = 3          # 3=待触发（三技能齐后变 0=等5 1=等3 2=等4）
+        batch_ts = 0.0
+        wait_since: float | None = None
         fallback_logged = False
         gone_since: float | None = None
         last_report = 0.0
@@ -302,79 +317,54 @@ class Battle:
             detected = self.current_enemy(img)
             if detected and detected != last_enemy:
                 last_enemy = detected
+                phase = 3
+                batch_ts = 0.0
+                wait_since = None
                 self.log(f"[{self.name}] 当前敌人: {detected} 号")
             enemy_now = last_enemy
 
             # 3/4/5 门控：
-            #   房主：进入二号（头像变为铃奈）后放
-            #   队员：房主放完 + 进入三号 boss（头像变为明人）后放
+            #   房主：进入二号（铃奈）后开始
+            #   队员：进入三号 boss（明人）后独立判断（不再依赖房主）
             if role == "host":
                 gate_open = enemy_now >= 2
                 fallback = 95.0
             else:
-                gate_open = host_done is not None and host_done.is_set() and enemy_now >= 3
+                gate_open = enemy_now >= 3
                 fallback = 160.0
             if not gate_open and now - self.start_ts > fallback:
                 if not fallback_logged:
                     self.log(f"[{self.name}] 敌人识别缺失，按时间兜底放行 3/4/5")
                     fallback_logged = True
                 gate_open = True
-            if gate_open and all(s in ready for s in (3, 4, 5)) and now - last_batch_ts > 20:
-                try:
-                    again = self.ready_slots(self.dev.screenshot())
-                except Exception:
-                    again = ready
-                if all(s in again for s in (3, 4, 5)):
-                    self.log(f"[{self.name}] 3/4/5 齐，按 5→3→4 释放")
-                    fired_any = False
-                    for slot in (5, 3, 4):
-                        fired = False
-                        wall_deadline = time.time() + 30
-                        visible_wait = 0.0
-                        last_t = time.time()
-                        warned = False
-                        while time.time() < wall_deadline:
-                            try:
-                                img2 = self.dev.screenshot()
-                            except Exception:
-                                time.sleep(0.3)
-                                continue
-                            now2 = time.time()
-                            dt = now2 - last_t
-                            last_t = now2
-                            if not self.hud_visible(img2):
-                                # 技能动画/剧情会遮住底栏，这段时间不计入等待预算
-                                time.sleep(0.25)
-                                continue
-                            if slot not in self.ready_slots(img2):
-                                visible_wait += dt
-                                if not warned and visible_wait > 2:
-                                    self.log(f"[{self.name}] {slot} 号位暂未 READY，继续等")
-                                    warned = True
-                                if visible_wait > 8:
-                                    break
-                                time.sleep(0.25)
-                                continue
-                            self.tap_slot(slot, gap=0.5)
-                            last_tap[slot] = time.time()
-                            fired_any = True
-                            time.sleep(0.8)
-                            try:
-                                img3 = self.dev.screenshot()
-                            except Exception:
-                                fired = True
-                                break
-                            if not self.hud_visible(img3) or slot not in self.ready_slots(img3):
-                                fired = True
-                                break
-                            self.log(f"[{self.name}] {slot} 号位点了仍 READY，重试")
-                        if not fired:
-                            self.log(f"[{self.name}] {slot} 号位跳过（可见状态下 8 秒内没等到 READY）")
-                    if fired_any:
-                        last_batch_ts = time.time()
-                        self.record.events.append("slot543")
+            # 三个都 READY 才开始，严格 5→3→4；不跳过、不放半截
+            if gate_open:
+                if phase == 3 and now - batch_ts > 20 and all(s in ready for s in (3, 4, 5)):
+                    phase = 0
+                    wait_since = None
+                    self.log(f"[{self.name}] 3/4/5 齐，开始 5→3→4")
+                if phase == 0 and 5 in ready:
+                    if self._fire_slot(5):
+                        phase = 1
+                        wait_since = None
                         if role == "host" and host_done is not None:
                             host_done.set()
+                elif phase == 1 and 3 in ready:
+                    if self._fire_slot(3):
+                        phase = 2
+                        wait_since = None
+                elif phase == 2 and 4 in ready:
+                    if self._fire_slot(4):
+                        phase = 3
+                        batch_ts = time.time()
+                        wait_since = None
+                        self.log(f"[{self.name}] 5→3→4 完成")
+                elif phase in (0, 1, 2):
+                    if wait_since is None:
+                        wait_since = now
+                    elif now - wait_since > 8:
+                        self.log(f"[{self.name}] 等待 {[5, 3, 4][phase]} 号位 READY（当前 ready={ready}）")
+                        wait_since = now
             time.sleep(0.15)
 
         if self.dead:
