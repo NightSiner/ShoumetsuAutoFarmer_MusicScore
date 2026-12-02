@@ -50,14 +50,47 @@ class Flow:
     def is_state(self, name: str, screen: np.ndarray | None = None) -> bool:
         return self.probe(name, screen)
 
+    def _try_refuel(self, img: np.ndarray) -> bool:
+        """识别「补满燃料」/「燃料已补满」弹窗并完成补满流程（是 -> OK）。"""
+        if not getattr(self.cfg, "auto_refuel", True):
+            return False
+        for probe in self.cfg.probes:
+            if probe.name == "refilled_dialog" and self.matcher.probe(img, probe).ok:
+                self.log("燃料已补满，点 OK")
+                self.tap(self.cfg.coord("dialog_ok"), gap=1.5)
+                return True
+            if probe.name == "fuel_dialog" and self.matcher.probe(img, probe).ok:
+                self.log("燃料不足：使用 1 张福泽补满燃料")
+                self.tap(self.cfg.coord("fuel_yes"), gap=1.2)
+                time.sleep(1.2)
+                try:
+                    img2 = self.dev.screenshot()
+                except Exception:
+                    return True
+                for p2 in self.cfg.probes:
+                    if p2.name == "refilled_dialog" and self.matcher.probe(img2, p2).ok:
+                        self.log("燃料已补满，点 OK")
+                        self.tap(self.cfg.coord("dialog_ok"), gap=1.5)
+                        break
+                return True
+        return False
+
     def wait_state(self, name: str, timeout: float, interval: float = 0.35) -> bool:
         deadline = time.time() + timeout
         while time.time() < deadline:
             try:
-                if self.is_state(name):
-                    return True
+                img = self.dev.screenshot()
             except Exception as exc:  # 截图失败时继续等
                 self.log(f"截图异常: {exc}")
+                time.sleep(interval)
+                continue
+            if self._try_refuel(img):
+                continue
+            for probe in self.cfg.probes:
+                if probe.name == name:
+                    if self.matcher.probe(img, probe).ok:
+                        return True
+                    break
             time.sleep(interval)
         return False
 
@@ -125,32 +158,60 @@ class Flow:
         if not self.ensure_private_room():
             self.log("没能切到私密房间，放弃建房")
             return False
-        if not self.tap_until(self.cfg.coord("recruit"), "room", 45):
+        if not self._ensure_room_created(60):
             self.log("招募后没进入房间")
             self.save_shot("no_room_after_recruit")
             return False
         self.log("房间已创建（私密房间）")
         return True
 
-    def host_start_battle(self) -> bool:
-        """看到两名队员都显示「準備完了！」就立刻开局；最多等 45 秒后兜底强开。"""
-        deadline = time.time() + 45
-        opened = False
+    def _ensure_room_created(self, timeout: float = 60) -> bool:
+        """从招募设置/关卡列表/补燃料后的任意状态把房间开出来。"""
+        deadline = time.time() + timeout
         while time.time() < deadline:
             try:
                 img = self.dev.screenshot()
             except Exception:
                 time.sleep(0.5)
                 continue
+            if self._try_refuel(img):
+                continue
+            if self.is_state("room", img):
+                return True
+            if self.is_state("recruit_dialog", img):
+                self.ensure_private_room()
+                self.tap(self.cfg.coord("recruit"), gap=1.5)
+                continue
+            if self.is_state("quest_list", img):
+                self.log("回到关卡列表，重新选【☆6】")
+                self.tap(self.cfg.coord("quest_6"), gap=1.5)
+                continue
+            time.sleep(0.6)
+        return False
+
+    def host_start_battle(self) -> bool:
+        """等两名队员都显示「準備完了！」再开局；不强行单人开打。"""
+        deadline = time.time() + 60
+        ready = False
+        while time.time() < deadline:
+            try:
+                img = self.dev.screenshot()
+            except Exception:
+                time.sleep(0.5)
+                continue
+            if self._try_refuel(img):
+                continue
             if self.is_state("battle", img):
                 return True
             if self.is_state("ready_badge2", img) and self.is_state("ready_badge3", img):
                 self.log("两名队员已准备，立即开始副本")
-                opened = True
+                ready = True
                 break
             time.sleep(0.5)
-        if not opened:
-            self.log("等待队员准备超时，兜底尝试开始")
+        if not ready:
+            self.log("两名队员未全部准备，放弃本局（避免单人开打浪费燃料）")
+            self.save_shot("members_not_ready")
+            return False
         # 点开始后只要离开房间界面就算开局成功（加载可能要几十秒）
         for _ in range(6):
             self.tap(self.cfg.coord("room_start"))
@@ -160,6 +221,8 @@ class Flow:
                     img = self.dev.screenshot()
                 except Exception:
                     time.sleep(0.5)
+                    continue
+                if self._try_refuel(img):
                     continue
                 if not self.is_state("room", img):
                     self.log("已离开房间，进入战斗加载")
@@ -364,6 +427,8 @@ class Flow:
         if self.is_state("busy_dialog", img):
             self.log("弹窗：通信繁忙/数据更新失败，点 OK")
             self.tap(self.cfg.coord("dialog_ok"), gap=2.0)
+            return True
+        if self._try_refuel(img):
             return True
         return False
 
